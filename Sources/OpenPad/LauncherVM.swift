@@ -205,7 +205,7 @@ final class LauncherVM: ObservableObject {
     func app(_ key: String) -> AppInfo? { catalog.apps[key] }
 
     func displayName(_ key: String) -> String {
-        if LayoutStore.isFolder(key) { return store.data.folders[key]?.name ?? "Папка" }
+        if LayoutStore.isFolder(key) { return store.data.folders[key]?.name ?? L("Папка") }
         if let a = store.data.aliases[key], !a.isEmpty { return a }
         return catalog.apps[key]?.name ?? (key as NSString).lastPathComponent
     }
@@ -532,14 +532,14 @@ final class LauncherVM: ObservableObject {
     func addToDock(_ keys: [String]) {
         let urls = keys.flatMap { appsOf($0) }.map(\.url)
         let n = DockUtil.add(urls)
-        showToast(n > 0 ? "Добавлено в Dock" : "Уже есть в Dock")
+        showToast(n > 0 ? L("Добавлено в Dock") : L("Уже есть в Dock"))
     }
 
     func hide(_ keys: [String]) {
         store.hide(keys)
         selection = []
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { rebuild() }
-        showToast(keys.count == 1 ? "Скрыто. Вернуть: Настройки → Приложения" : "Скрыто: \(keys.count)")
+        showToast(keys.count == 1 ? L("Скрыто. Вернуть: Настройки → Приложения") : L("Скрыто: %@", "\(keys.count)"))
     }
 
     func unhide(_ key: String) {
@@ -583,7 +583,7 @@ final class LauncherVM: ObservableObject {
     func requestUninstall(_ key: String) {
         guard let a = app(key) else { return }
         guard Uninstaller.canUninstall(a) else {
-            showToast("Системное приложение удалить нельзя")
+            showToast(L("Системное приложение удалить нельзя"))
             return
         }
         LauncherController.shared.presentUninstall(a)
@@ -592,20 +592,20 @@ final class LauncherVM: ObservableObject {
     func folderName(for keys: [String]) -> String {
         let cats = keys.compactMap { app($0)?.category }
         let names: [(String, String)] = [
-            ("games", "Игры"), ("productivity", "Продуктивность"), ("utilities", "Утилиты"),
-            ("developer-tools", "Разработка"), ("social-networking", "Общение"), ("graphics-design", "Творчество"),
-            ("photography", "Фото"), ("video", "Видео"), ("music", "Музыка"), ("entertainment", "Развлечения"),
-            ("education", "Обучение"), ("business", "Бизнес"), ("finance", "Финансы"), ("reference", "Справка"),
-            ("news", "Новости"), ("lifestyle", "Образ жизни"), ("travel", "Путешествия"), ("sports", "Спорт"),
-            ("medical", "Медицина"), ("healthcare-fitness", "Здоровье"), ("weather", "Погода"),
+            ("games", L("Игры")), ("productivity", L("Продуктивность")), ("utilities", L("Утилиты")),
+            ("developer-tools", L("Разработка")), ("social-networking", L("Общение")), ("graphics-design", L("Творчество")),
+            ("photography", L("Фото")), ("video", L("Видео")), ("music", L("Музыка")), ("entertainment", L("Развлечения")),
+            ("education", L("Обучение")), ("business", L("Бизнес")), ("finance", L("Финансы")), ("reference", L("Справка")),
+            ("news", L("Новости")), ("lifestyle", L("Образ жизни")), ("travel", L("Путешествия")), ("sports", L("Спорт")),
+            ("medical", L("Медицина")), ("healthcare-fitness", L("Здоровье")), ("weather", L("Погода")),
         ]
         func title(_ c: String) -> String? {
-            if c.hasSuffix("-games") { return "Игры" }
+            if c.hasSuffix("-games") { return L("Игры") }
             return names.first { c.hasSuffix("." + $0.0) }?.1
         }
         let titles = cats.compactMap(title)
         if let first = titles.first { return first }
-        return "Папка"
+        return L("Папка")
     }
 
     func reorganize(_ rule: ReorgRule) {
@@ -954,7 +954,7 @@ final class LauncherVM: ObservableObject {
             store.setPages(fromFlat: displayPages.flatMap { $0 }, perPage: perPage)
             settings.p.sortMode = .manual
             rebuild()
-            showToast("Сортировка переключена на «Вручную»")
+            showToast(L("Сортировка переключена на «Вручную»"))
         }
         highlighted = nil
         if let fid = inFolder {

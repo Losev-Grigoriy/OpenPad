@@ -5,7 +5,7 @@ import Carbon
 enum LayoutMode: String, Codable, CaseIterable, Identifiable {
     case paged, scroll
     var id: String { rawValue }
-    var title: String { self == .paged ? "Страницы" : "Прокрутка" }
+    var title: String { self == .paged ? L("Страницы") : L("Прокрутка") }
 }
 
 enum BackgroundMode: String, Codable, CaseIterable, Identifiable {
@@ -13,9 +13,9 @@ enum BackgroundMode: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .wallpaper: return "Размытые обои"
-        case .glass: return "Стекло"
-        case .dark: return "Тёмный"
+        case .wallpaper: return L("Размытые обои")
+        case .glass: return L("Стекло")
+        case .dark: return L("Тёмный")
         }
     }
 }
@@ -25,9 +25,9 @@ enum ReturnPolicy: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .lastPosition: return "Там, где закрыли"
-        case .firstPage: return "Всегда первую страницу"
-        case .afterDelay: return "Первую страницу после паузы"
+        case .lastPosition: return L("Там, где закрыли")
+        case .firstPage: return L("Всегда первую страницу")
+        case .afterDelay: return L("Первую страницу после паузы")
         }
     }
 }
@@ -37,9 +37,9 @@ enum ScreenChoice: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .withMouse: return "Экран с курсором"
-        case .active: return "Активный экран"
-        case .main: return "Основной экран"
+        case .withMouse: return L("Экран с курсором")
+        case .active: return L("Активный экран")
+        case .main: return L("Основной экран")
         }
     }
 }
@@ -49,11 +49,11 @@ enum HotCorner: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .none: return "Выключено"
-        case .topLeft: return "Левый верхний"
-        case .topRight: return "Правый верхний"
-        case .bottomLeft: return "Левый нижний"
-        case .bottomRight: return "Правый нижний"
+        case .none: return L("Выключено")
+        case .topLeft: return L("Левый верхний")
+        case .topRight: return L("Правый верхний")
+        case .bottomLeft: return L("Левый нижний")
+        case .bottomRight: return L("Правый нижний")
         }
     }
     var systemKey: String? {
@@ -72,11 +72,11 @@ enum SortMode: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .manual: return "Вручную"
-        case .name: return "По имени"
-        case .dateAdded: return "По дате установки"
-        case .lastOpened: return "По последнему запуску"
-        case .frequency: return "По частоте использования"
+        case .manual: return L("Вручную")
+        case .name: return L("По имени")
+        case .dateAdded: return L("По дате установки")
+        case .lastOpened: return L("По последнему запуску")
+        case .frequency: return L("По частоте использования")
         }
     }
 }
@@ -84,7 +84,7 @@ enum SortMode: String, Codable, CaseIterable, Identifiable {
 enum DockMenuMode: String, Codable, CaseIterable, Identifiable {
     case recent, all
     var id: String { rawValue }
-    var title: String { self == .recent ? "Недавние приложения" : "Все приложения по алфавиту" }
+    var title: String { self == .recent ? L("Недавние приложения") : L("Все приложения по алфавиту") }
 }
 
 struct HotKeyCombo: Codable, Equatable {
@@ -135,6 +135,11 @@ struct Prefs: Codable, Equatable {
 
     var extraSources: [String] = []
 
+    var language: AppLanguage = .system
+    var checkUpdates = true
+    var skippedVersion = ""
+    var lastUpdateCheck: Double = 0
+
     var onboarded = false
     var prefsVersion = 0
 
@@ -147,6 +152,7 @@ final class Settings: ObservableObject {
     @Published var p: Prefs {
         didSet {
             guard p != oldValue else { return }
+            Loc.lang = p.language
             save()
             changed.send((oldValue, p))
         }
@@ -171,6 +177,7 @@ final class Settings: ObservableObject {
             loaded.prefsVersion = 4
         }
         p = loaded
+        Loc.lang = loaded.language
         save()
     }
 

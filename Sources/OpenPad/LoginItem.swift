@@ -14,10 +14,10 @@ enum LoginItem {
 
     static var statusText: String {
         switch SMAppService.mainApp.status {
-        case .enabled: return "Включён (объект входа)"
-        case .requiresApproval: return "Ждёт разрешения в «Системные настройки → Основные → Объекты входа»"
+        case .enabled: return L("Включён (объект входа)")
+        case .requiresApproval: return L("Ждёт разрешения в «Системные настройки → Основные → Объекты входа»")
         default:
-            return FileManager.default.fileExists(atPath: agentURL.path) ? "Включён (агент запуска)" : "Выключен"
+            return FileManager.default.fileExists(atPath: agentURL.path) ? L("Включён (агент запуска)") : L("Выключен")
         }
     }
 

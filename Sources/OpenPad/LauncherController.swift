@@ -320,9 +320,9 @@ final class LauncherController: NSObject {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.icon = IconCache.shared.icon(for: app)
-        alert.messageText = "Удалить «\(vm.displayName(app.id))»?"
-        var info = "Приложение и связанные файлы (\(leftovers.count)) будут перемещены в Корзину. Всего: \(size)."
-        if running { info += "\nПриложение сейчас запущено — оно будет закрыто." }
+        alert.messageText = L("Удалить «%@»?", vm.displayName(app.id))
+        var info = L("Приложение и связанные файлы (%@) будут перемещены в Корзину. Всего: %@.", "\(leftovers.count)", size)
+        if running { info += L("\nПриложение сейчас запущено — оно будет закрыто.") }
         alert.informativeText = info
 
         let list = ([app.url] + leftovers).map { $0.path.replacingOccurrences(of: NSHomeDirectory(), with: "~") }.joined(separator: "\n")
@@ -337,8 +337,8 @@ final class LauncherController: NSObject {
         scroll.documentView = tv
         alert.accessoryView = scroll
 
-        alert.addButton(withTitle: "Удалить")
-        alert.addButton(withTitle: "Отмена")
+        alert.addButton(withTitle: L("Удалить"))
+        alert.addButton(withTitle: L("Отмена"))
         alert.buttons[0].hasDestructiveAction = true
 
         alert.beginSheetModal(for: window) { [weak self] resp in
@@ -346,14 +346,14 @@ final class LauncherController: NSObject {
             let failed = Uninstaller.uninstall(app, leftovers: leftovers)
             AppCatalog.shared.scan()
             if failed.isEmpty {
-                self.vm.showToast("«\(app.name)» удалено")
+                self.vm.showToast(L("«%@» удалено", app.name))
             } else {
                 let a = NSAlert()
-                a.messageText = "Не всё удалось удалить"
-                a.informativeText = "Не удалось удалить:\n" + failed.prefix(8).joined(separator: "\n") +
-                    "\n\nДля удаления защищённых файлов выдайте OpenPad «Полный доступ к диску» в Системных настройках."
-                a.addButton(withTitle: "ОК")
-                a.addButton(withTitle: "Открыть настройки")
+                a.messageText = L("Не всё удалось удалить")
+                a.informativeText = L("Не удалось удалить:\n") + failed.prefix(8).joined(separator: "\n") +
+                    L("\n\nДля удаления защищённых файлов выдайте OpenPad «Полный доступ к диску» в Системных настройках.")
+                a.addButton(withTitle: L("ОК"))
+                a.addButton(withTitle: L("Открыть настройки"))
                 DispatchQueue.main.async {
                     a.beginSheetModal(for: self.window) { r in
                         if r == .alertSecondButtonReturn {
@@ -368,10 +368,10 @@ final class LauncherController: NSObject {
 
     func confirmQuit() {
         let a = NSAlert()
-        a.messageText = "Выйти из OpenPad?"
-        a.informativeText = "Лаунчер перестанет открываться по жестам, клавишам и углам, пока вы снова его не запустите."
-        a.addButton(withTitle: "Выйти")
-        a.addButton(withTitle: "Отмена")
+        a.messageText = L("Выйти из OpenPad?")
+        a.informativeText = L("Лаунчер перестанет открываться по жестам, клавишам и углам, пока вы снова его не запустите.")
+        a.addButton(withTitle: L("Выйти"))
+        a.addButton(withTitle: L("Отмена"))
         a.beginSheetModal(for: window) { r in
             if r == .alertFirstButtonReturn { NSApp.terminate(nil) }
         }

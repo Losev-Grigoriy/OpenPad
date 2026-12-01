@@ -137,7 +137,7 @@ struct SearchBar: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.7))
-            TextField("Поиск", text: $vm.query)
+            TextField(L("Поиск"), text: $vm.query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 14))
                 .foregroundStyle(.white)
@@ -169,7 +169,7 @@ struct SearchLayer: View {
     var body: some View {
         ZStack {
             if vm.results.isEmpty {
-                Text("Ничего не найдено")
+                Text(L("Ничего не найдено"))
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(.white.opacity(0.7))
                     .position(x: m.size.width / 2, y: m.grid.minY + 60)
@@ -430,7 +430,7 @@ struct FolderLayer: View {
                 .opacity(hidden ? 0 : 1)
                 .allowsHitTesting(!hidden)
 
-            TextField("Название папки", text: vm.folderNameBinding(fid))
+            TextField(L("Название папки"), text: vm.folderNameBinding(fid))
                 .textFieldStyle(.plain)
                 .font(.system(size: 22, weight: .semibold))
                 .multilineTextAlignment(.center)
@@ -470,63 +470,63 @@ struct ItemContextMenu: View {
         let isFolder = LayoutStore.isFolder(key)
         let multi = vm.selection.count > 1 && vm.selection.contains(key)
         if multi {
-            Button("Открыть выбранные (\(vm.selection.count))") { vm.openSelected() }
-            Button("Создать папку из выбранных") { vm.folderFromSelection() }
-            Button("Добавить выбранные в Dock") { vm.addToDock(Array(vm.selection)) }
+            Button(L("Открыть выбранные (%@)", "\(vm.selection.count)")) { vm.openSelected() }
+            Button(L("Создать папку из выбранных")) { vm.folderFromSelection() }
+            Button(L("Добавить выбранные в Dock")) { vm.addToDock(Array(vm.selection)) }
             if !vm.allFolders.isEmpty {
-                Menu("Переместить в папку") {
+                Menu(L("Переместить в папку")) {
                     ForEach(vm.allFolders, id: \.0) { f in
                         Button(f.1) { vm.moveToFolder(Array(vm.selection), f.0) }
                     }
                 }
             }
-            Button("Скрыть выбранные") { vm.hide(Array(vm.selection)) }
+            Button(L("Скрыть выбранные")) { vm.hide(Array(vm.selection)) }
             Divider()
-            Button("Снять выделение") { vm.selection = [] }
+            Button(L("Снять выделение")) { vm.selection = [] }
         } else if isFolder {
-            Button("Открыть") { vm.open(key) }
-            Button("Переименовать") { vm.openFolderAnimated(key, rename: true) }
-            Button("Добавить все в Dock") { vm.addToDock([key]) }
+            Button(L("Открыть")) { vm.open(key) }
+            Button(L("Переименовать")) { vm.openFolderAnimated(key, rename: true) }
+            Button(L("Добавить все в Dock")) { vm.addToDock([key]) }
             if vm.canMoveToPage { pageMenu }
             Divider()
-            Button("Расформировать папку") { vm.dissolve(key) }
-            Button("Скрыть папку") { vm.hide([key]) }
+            Button(L("Расформировать папку")) { vm.dissolve(key) }
+            Button(L("Скрыть папку")) { vm.hide([key]) }
         } else {
-            Button("Открыть") { vm.open(key) }
-            Button("Показать в Finder") { vm.showInFinder(key) }
-            Button("Свойства") { vm.getInfo(key) }
-            Button("Добавить в Dock") { vm.addToDock([key]) }
+            Button(L("Открыть")) { vm.open(key) }
+            Button(L("Показать в Finder")) { vm.showInFinder(key) }
+            Button(L("Свойства")) { vm.getInfo(key) }
+            Button(L("Добавить в Dock")) { vm.addToDock([key]) }
             Divider()
-            Button("Переименовать…") { vm.startRename(key) }
+            Button(L("Переименовать…")) { vm.startRename(key) }
             if vm.store.data.aliases[key] != nil {
-                Button("Вернуть исходное имя") { vm.resetAlias(key) }
+                Button(L("Вернуть исходное имя")) { vm.resetAlias(key) }
             }
             let folders = vm.allFolders.filter { $0.0 != folderContext }
             if !folders.isEmpty {
-                Menu("Переместить в папку") {
+                Menu(L("Переместить в папку")) {
                     ForEach(folders, id: \.0) { f in
                         Button(f.1) { vm.moveToFolder([key], f.0) }
                     }
                 }
             }
             if let f = folderContext {
-                Button("Вынуть из папки") { vm.removeFromFolder(key, f) }
+                Button(L("Вынуть из папки")) { vm.removeFromFolder(key, f) }
             } else if vm.canMoveToPage {
                 pageMenu
             }
-            Button("Скрыть") { vm.hide([key]) }
+            Button(L("Скрыть")) { vm.hide([key]) }
             Divider()
-            Button("Удалить приложение…") { vm.requestUninstall(key) }
+            Button(L("Удалить приложение…")) { vm.requestUninstall(key) }
                 .disabled(!vm.canUninstall(key))
         }
     }
 
     private var pageMenu: some View {
-        Menu("Переместить на страницу") {
+        Menu(L("Переместить на страницу")) {
             ForEach(0..<vm.displayPages.count, id: \.self) { i in
-                Button("Страница \(i + 1)") { vm.moveToPage([key], i) }
+                Button(L("Страница %@", "\(i + 1)")) { vm.moveToPage([key], i) }
             }
-            Button("Новая страница") { vm.moveToPage([key], vm.displayPages.count) }
+            Button(L("Новая страница")) { vm.moveToPage([key], vm.displayPages.count) }
         }
     }
 }
@@ -536,29 +536,29 @@ struct BackgroundMenu: View {
     @ObservedObject var settings: Settings
 
     var body: some View {
-        Button("Настройки…") { vm.openSettings() }
+        Button(L("Настройки…")) { vm.openSettings() }
         Divider()
-        Picker("Сортировка", selection: $settings.p.sortMode) {
+        Picker(L("Сортировка"), selection: $settings.p.sortMode) {
             ForEach(SortMode.allCases) { Text($0.title).tag($0) }
         }
-        Picker("Вид", selection: $settings.p.layoutMode) {
+        Picker(L("Вид"), selection: $settings.p.layoutMode) {
             ForEach(LayoutMode.allCases) { Text($0.title).tag($0) }
         }
-        Menu("Упорядочить сейчас") {
-            Button("По имени") { vm.reorganize(.name) }
-            Button("По дате установки") { vm.reorganize(.dateAdded) }
-            Button("По последнему запуску") { vm.reorganize(.lastOpened) }
-            Button("По частоте использования") { vm.reorganize(.frequency) }
-            Button("По цвету иконки") { vm.reorganize(.color) }
+        Menu(L("Упорядочить сейчас")) {
+            Button(L("По имени")) { vm.reorganize(.name) }
+            Button(L("По дате установки")) { vm.reorganize(.dateAdded) }
+            Button(L("По последнему запуску")) { vm.reorganize(.lastOpened) }
+            Button(L("По частоте использования")) { vm.reorganize(.frequency) }
+            Button(L("По цвету иконки")) { vm.reorganize(.color) }
             Divider()
-            Button("Расформировать все папки") { vm.reorganize(.ungroup) }
-            Button("Папки в начало") { vm.reorganize(.foldersFirst) }
-            Button("Папки в конец") { vm.reorganize(.foldersLast) }
+            Button(L("Расформировать все папки")) { vm.reorganize(.ungroup) }
+            Button(L("Папки в начало")) { vm.reorganize(.foldersFirst) }
+            Button(L("Папки в конец")) { vm.reorganize(.foldersLast) }
         }
         Divider()
-        Button(vm.editMode ? "Закончить редактирование" : "Режим редактирования") { vm.editMode.toggle() }
-        Button("Обновить список приложений") { vm.catalog.scan() }
-        Button("Перезапустить OpenPad") { vm.restart() }
-        Button("Выйти из OpenPad") { NSApp.terminate(nil) }
+        Button(vm.editMode ? L("Закончить редактирование") : L("Режим редактирования")) { vm.editMode.toggle() }
+        Button(L("Обновить список приложений")) { vm.catalog.scan() }
+        Button(L("Перезапустить OpenPad")) { vm.restart() }
+        Button(L("Выйти из OpenPad")) { NSApp.terminate(nil) }
     }
 }

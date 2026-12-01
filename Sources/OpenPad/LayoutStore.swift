@@ -436,7 +436,7 @@ final class LayoutStore {
 
         var db: OpaquePointer?
         guard sqlite3_open_v2(tmp.appendingPathComponent("db").path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else {
-            throw LayoutError.message("Не удалось открыть базу Launchpad")
+            throw LayoutError.message(L("Не удалось открыть базу Launchpad"))
         }
         defer { sqlite3_close(db) }
 
@@ -469,7 +469,7 @@ final class LayoutStore {
         query("SELECT item_id, title FROM groups") { st in titles[sqlite3_column_int64(st, 0)] = text(st, 1) }
 
         guard let root = items.first(where: { $0.uuid == "ROOTPAGE" }) else {
-            throw LayoutError.message("В базе Launchpad нет корневой страницы")
+            throw LayoutError.message(L("В базе Launchpad нет корневой страницы"))
         }
 
         var byBundle: [String: String] = [:]
@@ -507,7 +507,7 @@ final class LayoutStore {
                     if list.count >= 2 {
                         let fid = newFolderKey()
                         let t = titles[c.id] ?? ""
-                        folders[fid] = FolderData(name: t.isEmpty ? "Папка" : t, apps: list)
+                        folders[fid] = FolderData(name: t.isEmpty ? L("Папка") : t, apps: list)
                         page.append(fid)
                     } else if list.count == 1 {
                         page.append(list[0])
@@ -516,7 +516,7 @@ final class LayoutStore {
             }
             if !page.isEmpty { pages.append(page) }
         }
-        guard !pages.isEmpty else { throw LayoutError.message("В базе Launchpad не найдено ни одного установленного приложения") }
+        guard !pages.isEmpty else { throw LayoutError.message(L("В базе Launchpad не найдено ни одного установленного приложения")) }
         return ImportedLayout(pages: pages, folders: folders)
     }
 

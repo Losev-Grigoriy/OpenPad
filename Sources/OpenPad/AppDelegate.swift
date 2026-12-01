@@ -67,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         AppCatalog.shared.scan { [weak self] in self?.afterFirstScan() }
+        Updater.shared.start()
     }
 
     private var didFirstScan = false
@@ -85,21 +86,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let db = LayoutStore.launchpadDBPath() {
                 NSApp.activate(ignoringOtherApps: true)
                 let a = NSAlert()
-                a.messageText = "Добро пожаловать в OpenPad"
-                a.informativeText = "Найдена раскладка старого Launchpad. Перенести страницы и папки?"
-                a.addButton(withTitle: "Перенести")
-                a.addButton(withTitle: "Начать заново")
+                a.messageText = L("Добро пожаловать в OpenPad")
+                a.informativeText = L("Найдена раскладка старого Launchpad. Перенести страницы и папки?")
+                a.addButton(withTitle: L("Перенести"))
+                a.addButton(withTitle: L("Начать заново"))
                 if a.runModal() == .alertFirstButtonReturn {
                     if let err = LauncherVM.shared.importLaunchpad(path: db) {
                         let e = NSAlert()
-                        e.messageText = "Не удалось импортировать"
+                        e.messageText = L("Не удалось импортировать")
                         e.informativeText = err
                         e.runModal()
                     }
                 }
             }
             LauncherController.shared.show()
-            LauncherVM.shared.showToast("Открыть: \(s.p.hotkey.display) · Настройки: ⌘,")
+            LauncherVM.shared.showToast(L("Открыть: %@ · Настройки: ⌘,", s.p.hotkey.display))
         } else if !launchedAsLoginItem && !CommandLine.arguments.contains("--login")
                     && ProcessInfo.processInfo.systemUptime > 120 {
             LauncherController.shared.show()
@@ -159,6 +160,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             || old.replaceSystemGesture != new.replaceSystemGesture {
             applyTriggers()
         }
+        if old.language != new.language {
+            buildMainMenu()
+            vm.objectWillChange.send()
+        }
         if old.extraSources != new.extraSources { AppCatalog.shared.scan() }
         if old.columns != new.columns || old.rows != new.rows {
             if new.rearrangeOnGridChange {
@@ -195,11 +200,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let e = NSApp.currentEvent else { return }
         if e.type == .rightMouseUp || e.modifierFlags.contains(.control) {
             let menu = NSMenu()
-            menu.addItem(item("Открыть OpenPad", #selector(toggleLauncher)))
-            menu.addItem(item("Настройки…", #selector(openSettings)))
+            menu.addItem(item(L("Открыть OpenPad"), #selector(toggleLauncher)))
+            menu.addItem(item(L("Настройки…"), #selector(openSettings)))
+            menu.addItem(item(L("Проверить обновления…"), #selector(checkUpdates)))
             menu.addItem(.separator())
-            menu.addItem(item("Перезапустить", #selector(restartApp)))
-            menu.addItem(item("Выйти", #selector(quitApp)))
+            menu.addItem(item(L("Перезапустить"), #selector(restartApp)))
+            menu.addItem(item(L("Выйти"), #selector(quitApp)))
             statusItem?.menu = menu
             statusItem?.button?.performClick(nil)
             statusItem?.menu = nil
@@ -218,6 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func openSettings() { SettingsWindowController.shared.show() }
     @objc func restartApp() { LauncherVM.shared.restart() }
     @objc func quitApp() { NSApp.terminate(nil) }
+    @objc func checkUpdates() { Updater.shared.check(manual: true) }
 
     @objc private func launchFromMenu(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String, let a = AppCatalog.shared.apps[id] else { return }
@@ -239,13 +246,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if recentMode {
             let recent = vm.dockMenuApps(recent: true)
             if recent.isEmpty {
-                let none = NSMenuItem(title: "Нет недавних приложений", action: nil, keyEquivalent: "")
+                let none = NSMenuItem(title: L("Нет недавних приложений"), action: nil, keyEquivalent: "")
                 none.isEnabled = false
                 menu.addItem(none)
             }
             recent.forEach { menu.addItem(appItem($0)) }
             menu.addItem(.separator())
-            let allItem = NSMenuItem(title: "Все приложения", action: nil, keyEquivalent: "")
+            let allItem = NSMenuItem(title: L("Все приложения"), action: nil, keyEquivalent: "")
             let sub = NSMenu()
             vm.dockMenuApps(recent: false).forEach { sub.addItem(appItem($0)) }
             allItem.submenu = sub
@@ -254,7 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             vm.dockMenuApps(recent: false).forEach { menu.addItem(appItem($0)) }
         }
         menu.addItem(.separator())
-        menu.addItem(item("Настройки…", #selector(openSettings)))
+        menu.addItem(item(L("Настройки…"), #selector(openSettings)))
         return menu
     }
 
@@ -264,31 +271,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let appItem = NSMenuItem()
         main.addItem(appItem)
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "О программе OpenPad", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("О программе OpenPad"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(item("Настройки…", #selector(openSettings), key: ","))
+        appMenu.addItem(item(L("Настройки…"), #selector(openSettings), key: ","))
+        appMenu.addItem(item(L("Проверить обновления…"), #selector(checkUpdates)))
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Скрыть OpenPad", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        appMenu.addItem(withTitle: "Выйти из OpenPad", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L("Скрыть OpenPad"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: L("Выйти из OpenPad"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
 
         let editItem = NSMenuItem()
         main.addItem(editItem)
-        let edit = NSMenu(title: "Правка")
-        edit.addItem(withTitle: "Отменить", action: Selector(("undo:")), keyEquivalent: "z")
-        edit.addItem(withTitle: "Повторить", action: Selector(("redo:")), keyEquivalent: "Z")
+        let edit = NSMenu(title: L("Правка"))
+        edit.addItem(withTitle: L("Отменить"), action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: L("Повторить"), action: Selector(("redo:")), keyEquivalent: "Z")
         edit.addItem(.separator())
-        edit.addItem(withTitle: "Вырезать", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Копировать", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Вставить", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Выбрать всё", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        edit.addItem(withTitle: L("Вырезать"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: L("Копировать"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: L("Вставить"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: L("Выбрать всё"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = edit
 
         let winItem = NSMenuItem()
         main.addItem(winItem)
-        let win = NSMenu(title: "Окно")
-        win.addItem(withTitle: "Закрыть", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        win.addItem(withTitle: "Свернуть", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        let win = NSMenu(title: L("Окно"))
+        win.addItem(withTitle: L("Закрыть"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        win.addItem(withTitle: L("Свернуть"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         winItem.submenu = win
 
         NSApp.mainMenu = main

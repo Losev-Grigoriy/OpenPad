@@ -1,11 +1,13 @@
 import SwiftUI
 import AppKit
+import Combine
 import ServiceManagement
 import UniformTypeIdentifiers
 
 final class SettingsWindowController {
     static let shared = SettingsWindowController()
     private(set) var window: NSWindow?
+    private var windowTitleObserver: AnyCancellable?
 
     var isVisible: Bool { window?.isVisible ?? false }
 
@@ -14,7 +16,10 @@ final class SettingsWindowController {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 600),
                              styleMask: [.titled, .closable, .miniaturizable],
                              backing: .buffered, defer: false)
-            w.title = "Настройки OpenPad"
+            w.title = L("Настройки OpenPad")
+            windowTitleObserver = Settings.shared.changed.sink { [weak w] old, new in
+                if old.language != new.language { w?.title = L("Настройки OpenPad") }
+            }
             w.isReleasedWhenClosed = false
             w.contentViewController = NSHostingController(rootView: SettingsView())
             w.center()
@@ -33,17 +38,17 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             GeneralTab(settings: settings)
-                .tabItem { Label("Основные", systemImage: "gearshape") }
+                .tabItem { Label(L("Основные"), systemImage: "gearshape") }
             TriggersTab(settings: settings)
-                .tabItem { Label("Вызов", systemImage: "hand.point.up.left") }
+                .tabItem { Label(L("Вызов"), systemImage: "hand.point.up.left") }
             AppearanceTab(settings: settings)
-                .tabItem { Label("Вид", systemImage: "paintbrush") }
+                .tabItem { Label(L("Вид"), systemImage: "paintbrush") }
             AppsTab(settings: settings, vm: vm)
-                .tabItem { Label("Приложения", systemImage: "square.grid.3x3") }
+                .tabItem { Label(L("Приложения"), systemImage: "square.grid.3x3") }
             DataTab(vm: vm)
-                .tabItem { Label("Данные", systemImage: "externaldrive") }
+                .tabItem { Label(L("Данные"), systemImage: "externaldrive") }
             AboutTab()
-                .tabItem { Label("О программе", systemImage: "info.circle") }
+                .tabItem { Label(L("О программе"), systemImage: "info.circle") }
         }
         .padding(12)
         .frame(width: 700, height: 600)
@@ -55,44 +60,49 @@ struct GeneralTab: View {
 
     var body: some View {
         Form {
-            Section("Запуск") {
-                Toggle("Запускать при входе в систему", isOn: $settings.p.launchAtLogin)
+            Section(L("Запуск")) {
+                Toggle(L("Запускать при входе в систему"), isOn: $settings.p.launchAtLogin)
                 TimelineView(.periodic(from: .now, by: 2)) { _ in
-                    Text("Статус: \(LoginItem.statusText)")
+                    Text(L("Статус: %@", LoginItem.statusText))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Toggle("Иконка в Dock (OpenPad будет виден как программа и в ⌘Tab)", isOn: $settings.p.showDockIcon)
-                Toggle("Иконка в строке меню", isOn: $settings.p.showMenuBarIcon)
+                Toggle(L("Иконка в Dock (OpenPad будет виден как программа и в ⌘Tab)"), isOn: $settings.p.showDockIcon)
+                Toggle(L("Иконка в строке меню"), isOn: $settings.p.showMenuBarIcon)
                 if !settings.p.showDockIcon && !settings.p.showMenuBarIcon {
-                    Label("Открыть OpenPad можно будет только сочетанием клавиш, жестом или углом.", systemImage: "exclamationmark.triangle")
+                    Label(L("Открыть OpenPad можно будет только сочетанием клавиш, жестом или углом."), systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
                         .font(.callout)
                 }
-                Picker("Меню по правому клику на иконке в Dock", selection: $settings.p.dockMenuMode) {
+                Picker(L("Меню по правому клику на иконке в Dock"), selection: $settings.p.dockMenuMode) {
                     ForEach(DockMenuMode.allCases) { Text($0.title).tag($0) }
                 }
             }
-            Section("Поведение") {
-                Toggle("Закрывать по клику на пустое место", isOn: $settings.p.closeOnEmptyClick)
-                Picker("При открытии показывать", selection: $settings.p.returnPolicy) {
+            Section(L("Язык")) {
+                Picker(L("Язык интерфейса"), selection: $settings.p.language) {
+                    ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
+                }
+            }
+            Section(L("Поведение")) {
+                Toggle(L("Закрывать по клику на пустое место"), isOn: $settings.p.closeOnEmptyClick)
+                Picker(L("При открытии показывать"), selection: $settings.p.returnPolicy) {
                     ForEach(ReturnPolicy.allCases) { Text($0.title).tag($0) }
                 }
                 if settings.p.returnPolicy == .afterDelay {
-                    Stepper("Пауза: \(Int(settings.p.returnDelay)) с", value: $settings.p.returnDelay, in: 5...3600, step: 5)
+                    Stepper(L("Пауза: %@ с", "\(Int(settings.p.returnDelay))"), value: $settings.p.returnDelay, in: 5...3600, step: 5)
                 }
-                Picker("На каком экране открывать", selection: $settings.p.screenChoice) {
+                Picker(L("На каком экране открывать"), selection: $settings.p.screenChoice) {
                     ForEach(ScreenChoice.allCases) { Text($0.title).tag($0) }
                 }
-                Toggle("Удержание ⌥ Option — режим удаления (крестики на иконках)", isOn: $settings.p.optionForEditMode)
+                Toggle(L("Удержание ⌥ Option — режим удаления (крестики на иконках)"), isOn: $settings.p.optionForEditMode)
             }
-            Section("Подсказки") {
+            Section(L("Подсказки")) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("• Перетащите иконку на другую — получится папка.")
-                    Text("• ⌘ + клик или ⌘ + рамка — выделение нескольких приложений.")
-                    Text("• Долгое нажатие на иконку — режим редактирования.")
-                    Text("• ←↑→↓ — навигация, ↩ — открыть, ⌘←/⌘→ — страницы, Esc — закрыть.")
-                    Text("• Перетащите иконку на Dock, чтобы закрепить приложение.")
+                    Text(L("• Перетащите иконку на другую — получится папка."))
+                    Text(L("• ⌘ + клик или ⌘ + рамка — выделение нескольких приложений."))
+                    Text(L("• Долгое нажатие на иконку — режим редактирования."))
+                    Text(L("• ←↑→↓ — навигация, ↩ — открыть, ⌘←/⌘→ — страницы, Esc — закрыть."))
+                    Text(L("• Перетащите иконку на Dock, чтобы закрепить приложение."))
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -108,7 +118,7 @@ struct LoginItemToggle: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Toggle("Запускать при входе в систему", isOn: Binding(get: { enabled }, set: { v in
+            Toggle(L("Запускать при входе в систему"), isOn: Binding(get: { enabled }, set: { v in
                 do {
                     if v { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
                     error = nil
@@ -117,7 +127,7 @@ struct LoginItemToggle: View {
                 }
                 enabled = SMAppService.mainApp.status == .enabled
                 if SMAppService.mainApp.status == .requiresApproval {
-                    error = "Разрешите OpenPad в «Системные настройки → Основные → Объекты входа»."
+                    error = L("Разрешите OpenPad в «Системные настройки → Основные → Объекты входа».")
                     SMAppService.openSystemSettingsLoginItems()
                 }
             }))
@@ -133,52 +143,52 @@ struct TriggersTab: View {
 
     var body: some View {
         Form {
-            Section("Сочетание клавиш") {
-                Toggle("Глобальное сочетание клавиш", isOn: $settings.p.hotkeyEnabled)
+            Section(L("Сочетание клавиш")) {
+                Toggle(L("Глобальное сочетание клавиш"), isOn: $settings.p.hotkeyEnabled)
                 HStack {
-                    Text("Сочетание")
+                    Text(L("Сочетание"))
                     Spacer()
                     HotKeyRecorder(combo: $settings.p.hotkey)
                 }
                 .disabled(!settings.p.hotkeyEnabled)
             }
             Section {
-                Toggle("Открывать клавишей Launchpad (F4)", isOn: $settings.p.launchpadKeyEnabled)
-                Toggle("Также перехватывать обычную F4 (режим F1–F12)", isOn: $settings.p.interceptPlainF4)
+                Toggle(L("Открывать клавишей Launchpad (F4)"), isOn: $settings.p.launchpadKeyEnabled)
+                Toggle(L("Также перехватывать обычную F4 (режим F1–F12)"), isOn: $settings.p.interceptPlainF4)
                     .disabled(!settings.p.launchpadKeyEnabled)
-                Toggle("Перехватывать клавишу поиска 🔍 (F4 на новых Mac вместо Spotlight)", isOn: $settings.p.interceptSearchKey)
+                Toggle(L("Перехватывать клавишу поиска 🔍 (F4 на новых Mac вместо Spotlight)"), isOn: $settings.p.interceptSearchKey)
                     .disabled(!settings.p.launchpadKeyEnabled)
                 if settings.p.launchpadKeyEnabled { AccessibilityStatus() }
             } header: {
-                Text("Клавиша F4")
+                Text(L("Клавиша F4"))
             }
             Section {
-                Toggle("Сведение пальцев открывает, разведение — закрывает", isOn: $settings.p.gestureEnabled)
-                Picker("Количество пальцев", selection: $settings.p.gestureFingers) {
+                Toggle(L("Сведение пальцев открывает, разведение — закрывает"), isOn: $settings.p.gestureEnabled)
+                Picker(L("Количество пальцев"), selection: $settings.p.gestureFingers) {
                     Text("3").tag(3)
                     Text("4").tag(4)
                     Text("5").tag(5)
                 }
                 .pickerStyle(.segmented)
                 .disabled(!settings.p.gestureEnabled)
-                Toggle("Заменить системный жест (вместо «Программ» открывается OpenPad)", isOn: $settings.p.replaceSystemGesture)
+                Toggle(L("Заменить системный жест (вместо «Программ» открывается OpenPad)"), isOn: $settings.p.replaceSystemGesture)
                     .disabled(!settings.p.gestureEnabled || settings.p.gestureFingers < 4)
-                Text("Разведение пальцев на рабочем столе («Показать рабочий стол») продолжает работать как раньше.")
+                Text(L("Разведение пальцев на рабочем столе («Показать рабочий стол») продолжает работать как раньше."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if !TrackpadGesture.shared.isAvailable {
-                    Label("Мультитач-трекпад недоступен на этом Mac.", systemImage: "exclamationmark.triangle")
+                    Label(L("Мультитач-трекпад недоступен на этом Mac."), systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
                 }
             } header: {
-                Text("Жест трекпада")
+                Text(L("Жест трекпада"))
             }
-            Section("Активный угол") {
-                Picker("Угол экрана", selection: $settings.p.hotCorner) {
+            Section(L("Активный угол")) {
+                Picker(L("Угол экрана"), selection: $settings.p.hotCorner) {
                     ForEach(HotCorner.allCases) { Text($0.title).tag($0) }
                 }
                 if HotCornerMonitor.systemConflict(settings.p.hotCorner) {
-                    Label("Этот угол уже занят системным «Активным углом». Освободите его в «Системные настройки → Рабочий стол и Dock → Активные углы».",
+                    Label(L("Этот угол уже занят системным «Активным углом». Освободите его в «Системные настройки → Рабочий стол и Dock → Активные углы»."),
                           systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
                         .font(.callout)
@@ -196,11 +206,11 @@ struct AccessibilityStatus: View {
             HStack {
                 Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                     .foregroundStyle(ok ? .green : .orange)
-                Text(ok ? "Доступ выдан" : "Нужен доступ: «Универсальный доступ» (в macOS 27 — «Управление устройствами»)")
+                Text(ok ? L("Доступ выдан") : L("Нужен доступ: «Универсальный доступ» (в macOS 27 — «Управление устройствами»)"))
                     .font(.callout)
                 Spacer()
                 if !ok {
-                    Button("Выдать…") { Permissions.requestAccessibility() }
+                    Button(L("Выдать…")) { Permissions.requestAccessibility() }
                 }
             }
         }
@@ -213,7 +223,7 @@ struct HotKeyRecorder: View {
     @State private var monitor: Any?
 
     var body: some View {
-        Button(recording ? "Нажмите сочетание… (Esc — отмена)" : combo.display) {
+        Button(recording ? L("Нажмите сочетание… (Esc — отмена)") : combo.display) {
             recording ? stop() : start()
         }
         .frame(minWidth: 140)
@@ -249,44 +259,44 @@ struct AppearanceTab: View {
 
     var body: some View {
         Form {
-            Section("Сетка") {
-                Picker("Режим", selection: $settings.p.layoutMode) {
+            Section(L("Сетка")) {
+                Picker(L("Режим"), selection: $settings.p.layoutMode) {
                     ForEach(LayoutMode.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                Stepper("Колонки: \(settings.p.columns)", value: $settings.p.columns, in: 3...15)
-                Stepper("Строки: \(settings.p.rows)", value: $settings.p.rows, in: 2...15)
-                Toggle("Переупорядочивать приложения при изменении сетки", isOn: $settings.p.rearrangeOnGridChange)
+                Stepper(L("Колонки: %@", "\(settings.p.columns)"), value: $settings.p.columns, in: 3...15)
+                Stepper(L("Строки: %@", "\(settings.p.rows)"), value: $settings.p.rows, in: 2...15)
+                Toggle(L("Переупорядочивать приложения при изменении сетки"), isOn: $settings.p.rearrangeOnGridChange)
                 HStack {
-                    Text("Размер иконок")
+                    Text(L("Размер иконок"))
                     Slider(value: $settings.p.iconScale, in: 0.6...1.4)
                     Text("\(Int(settings.p.iconScale * 100))%").monospacedDigit().frame(width: 44)
                 }
-                Toggle("Показывать названия", isOn: $settings.p.showNames)
+                Toggle(L("Показывать названия"), isOn: $settings.p.showNames)
                 HStack {
-                    Text("Размер шрифта")
+                    Text(L("Размер шрифта"))
                     Slider(value: $settings.p.labelFontSize, in: 9...18, step: 1)
                     Text("\(Int(settings.p.labelFontSize))").monospacedDigit().frame(width: 44)
                 }
                 .disabled(!settings.p.showNames)
             }
-            Section("Фон") {
-                Picker("Фон", selection: $settings.p.background) {
+            Section(L("Фон")) {
+                Picker(L("Фон"), selection: $settings.p.background) {
                     ForEach(BackgroundMode.allCases) { Text($0.title).tag($0) }
                 }
                 if settings.p.background == .wallpaper {
                     HStack {
-                        Text("Размытие обоев")
+                        Text(L("Размытие обоев"))
                         Slider(value: $settings.p.blurRadius, in: 0...80, step: 2)
                         Text("\(Int(settings.p.blurRadius))").monospacedDigit().frame(width: 44)
                     }
                 }
                 HStack {
-                    Text("Затемнение")
+                    Text(L("Затемнение"))
                     Slider(value: $settings.p.dim, in: 0...0.7)
                     Text("\(Int(settings.p.dim * 100))%").monospacedDigit().frame(width: 44)
                 }
-                Toggle("Полностью скрывать Dock, пока открыт OpenPad (иначе он выезжает при наведении)", isOn: $settings.p.hideDock)
+                Toggle(L("Полностью скрывать Dock, пока открыт OpenPad (иначе он выезжает при наведении)"), isOn: $settings.p.hideDock)
             }
         }
         .formStyle(.grouped)
@@ -299,44 +309,44 @@ struct AppsTab: View {
 
     var body: some View {
         Form {
-            Section("Сортировка") {
-                Picker("Порядок", selection: $settings.p.sortMode) {
+            Section(L("Сортировка")) {
+                Picker(L("Порядок"), selection: $settings.p.sortMode) {
                     ForEach(SortMode.allCases) { Text($0.title).tag($0) }
                 }
                 HStack {
-                    Text("Упорядочить сейчас (один раз)")
+                    Text(L("Упорядочить сейчас (один раз)"))
                     Spacer()
-                    Menu("Выбрать правило") {
-                        Button("По имени") { vm.reorganize(.name) }
-                        Button("По дате установки") { vm.reorganize(.dateAdded) }
-                        Button("По последнему запуску") { vm.reorganize(.lastOpened) }
-                        Button("По частоте использования") { vm.reorganize(.frequency) }
-                        Button("По цвету иконки") { vm.reorganize(.color) }
+                    Menu(L("Выбрать правило")) {
+                        Button(L("По имени")) { vm.reorganize(.name) }
+                        Button(L("По дате установки")) { vm.reorganize(.dateAdded) }
+                        Button(L("По последнему запуску")) { vm.reorganize(.lastOpened) }
+                        Button(L("По частоте использования")) { vm.reorganize(.frequency) }
+                        Button(L("По цвету иконки")) { vm.reorganize(.color) }
                         Divider()
-                        Button("Расформировать все папки") { vm.reorganize(.ungroup) }
-                        Button("Папки в начало") { vm.reorganize(.foldersFirst) }
-                        Button("Папки в конец") { vm.reorganize(.foldersLast) }
+                        Button(L("Расформировать все папки")) { vm.reorganize(.ungroup) }
+                        Button(L("Папки в начало")) { vm.reorganize(.foldersFirst) }
+                        Button(L("Папки в конец")) { vm.reorganize(.foldersLast) }
                     }
                     .fixedSize()
                 }
-                Toggle("Показывать скрытые приложения в поиске", isOn: $settings.p.showHiddenInSearch)
+                Toggle(L("Показывать скрытые приложения в поиске"), isOn: $settings.p.showHiddenInSearch)
             }
-            Section("Скрытые приложения") {
+            Section(L("Скрытые приложения")) {
                 let hidden = vm.store.data.hidden.compactMap { vm.app($0) }
                 if hidden.isEmpty {
-                    Text("Нет скрытых приложений").foregroundStyle(.secondary)
+                    Text(L("Нет скрытых приложений")).foregroundStyle(.secondary)
                 } else {
                     ForEach(hidden) { a in
                         HStack {
                             Image(nsImage: IconCache.shared.icon(for: a)).resizable().frame(width: 22, height: 22)
                             Text(vm.displayName(a.id))
                             Spacer()
-                            Button("Показать") { vm.unhide(a.id) }
+                            Button(L("Показать")) { vm.unhide(a.id) }
                         }
                     }
                 }
             }
-            Section("Где искать приложения") {
+            Section(L("Где искать приложения")) {
                 ForEach(AppCatalog.defaultRoots, id: \.self) { r in
                     Label(r, systemImage: "folder").foregroundStyle(.secondary)
                 }
@@ -350,19 +360,19 @@ struct AppsTab: View {
                             .buttonStyle(.borderless)
                     }
                 }
-                Button("Добавить папку…") {
+                Button(L("Добавить папку…")) {
                     let panel = NSOpenPanel()
                     panel.canChooseDirectories = true
                     panel.canChooseFiles = false
                     panel.allowsMultipleSelection = true
-                    panel.prompt = "Добавить"
+                    panel.prompt = L("Добавить")
                     if panel.runModal() == .OK {
                         for u in panel.urls where !settings.p.extraSources.contains(u.path) {
                             settings.p.extraSources.append(u.path)
                         }
                     }
                 }
-                Text("Например, папка на внешнем диске или приложения виртуальной машины.")
+                Text(L("Например, папка на внешнем диске или приложения виртуальной машины."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -376,17 +386,17 @@ struct DataTab: View {
 
     var body: some View {
         Form {
-            Section("Перенос из системного Launchpad") {
+            Section(L("Перенос из системного Launchpad")) {
                 let path = LayoutStore.launchpadDBPath()
-                Text(path != nil ? "Найдена база Launchpad: страницы, порядок и папки можно перенести." :
-                        "База Launchpad на этом Mac не найдена. Можно выбрать файл вручную (например, со старого Mac).")
+                Text(path != nil ? L("Найдена база Launchpad: страницы, порядок и папки можно перенести.") :
+                        L("База Launchpad на этом Mac не найдена. Можно выбрать файл вручную (например, со старого Mac)."))
                     .font(.callout).foregroundStyle(.secondary)
                 HStack {
-                    Button("Импортировать раскладку Launchpad") {
+                    Button(L("Импортировать раскладку Launchpad")) {
                         if let p = path { runImport(p) }
                     }
                     .disabled(path == nil)
-                    Button("Выбрать файл базы…") {
+                    Button(L("Выбрать файл базы…")) {
                         let panel = NSOpenPanel()
                         panel.canChooseFiles = true
                         panel.showsHiddenFiles = true
@@ -394,37 +404,37 @@ struct DataTab: View {
                     }
                 }
             }
-            Section("Резервная копия раскладки") {
+            Section(L("Резервная копия раскладки")) {
                 HStack {
-                    Button("Экспортировать…") { exportLayout() }
-                    Button("Импортировать…") { importLayout() }
+                    Button(L("Экспортировать…")) { exportLayout() }
+                    Button(L("Импортировать…")) { importLayout() }
                 }
-                Text("Файл содержит страницы, папки, псевдонимы и скрытые приложения. Подходит для переноса на новый Mac.")
+                Text(L("Файл содержит страницы, папки, псевдонимы и скрытые приложения. Подходит для переноса на новый Mac."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("Сброс") {
-                Button("Сбросить раскладку по умолчанию…", role: .destructive) {
+            Section(L("Сброс")) {
+                Button(L("Сбросить раскладку по умолчанию…"), role: .destructive) {
                     let a = NSAlert()
-                    a.messageText = "Сбросить раскладку?"
-                    a.informativeText = "Все папки и ручной порядок будут удалены. Скрытые приложения и псевдонимы сохранятся."
-                    a.addButton(withTitle: "Сбросить")
-                    a.addButton(withTitle: "Отмена")
+                    a.messageText = L("Сбросить раскладку?")
+                    a.informativeText = L("Все папки и ручной порядок будут удалены. Скрытые приложения и псевдонимы сохранятся.")
+                    a.addButton(withTitle: L("Сбросить"))
+                    a.addButton(withTitle: L("Отмена"))
                     if a.runModal() == .alertFirstButtonReturn {
                         vm.store.reset()
                         vm.catalogChanged()
-                        status = "Раскладка сброшена."
+                        status = L("Раскладка сброшена.")
                     }
                 }
-                Button("Показать папку с данными") {
+                Button(L("Показать папку с данными")) {
                     try? FileManager.default.createDirectory(at: LayoutStore.dataDir, withIntermediateDirectories: true)
                     NSWorkspace.shared.open(LayoutStore.dataDir)
                 }
             }
-            Section("Права доступа") {
-                Button("Открыть «Полный доступ к диску» (для полного удаления приложений)") {
+            Section(L("Права доступа")) {
+                Button(L("Открыть «Полный доступ к диску» (для полного удаления приложений)")) {
                     Permissions.openPane("Privacy_AllFiles")
                 }
-                Button("Открыть «Универсальный доступ» (для F4)") { Permissions.requestAccessibility() }
+                Button(L("Открыть «Универсальный доступ» (для F4)")) { Permissions.requestAccessibility() }
             }
             if let status {
                 Section { Text(status).foregroundStyle(.secondary) }
@@ -435,9 +445,9 @@ struct DataTab: View {
 
     private func runImport(_ path: String) {
         if let err = vm.importLaunchpad(path: path) {
-            status = "Ошибка импорта: \(err)"
+            status = L("Ошибка импорта: %@", err)
         } else {
-            status = "Раскладка Launchpad импортирована."
+            status = L("Раскладка Launchpad импортирована.")
         }
     }
 
@@ -445,14 +455,14 @@ struct DataTab: View {
         let panel = NSSavePanel()
         let df = DateFormatter()
         df.dateFormat = "yyyy-MM-dd"
-        panel.nameFieldStringValue = "OpenPad-раскладка-\(df.string(from: Date())).json"
+        panel.nameFieldStringValue = L("OpenPad-раскладка") + "-\(df.string(from: Date())).json"
         panel.allowedContentTypes = [.json]
         if panel.runModal() == .OK, let u = panel.url {
             do {
                 try vm.store.exportBackup(to: u)
-                status = "Сохранено: \(u.lastPathComponent)"
+                status = L("Сохранено: %@", u.lastPathComponent)
             } catch {
-                status = "Ошибка: \(error.localizedDescription)"
+                status = L("Ошибка: %@", error.localizedDescription)
             }
         }
     }
@@ -464,29 +474,56 @@ struct DataTab: View {
             do {
                 try vm.store.importBackup(from: u, apps: vm.catalog.apps, perPage: vm.perPage)
                 vm.rebuild()
-                status = "Раскладка восстановлена."
+                status = L("Раскладка восстановлена.")
             } catch {
-                status = "Ошибка: \(error.localizedDescription)"
+                status = L("Ошибка: %@", error.localizedDescription)
             }
         }
     }
 }
 
 struct AboutTab: View {
+    @ObservedObject var settings = Settings.shared
+
+    private var lastCheckText: String {
+        guard settings.p.lastUpdateCheck > 0 else { return L("ещё не было") }
+        let f = DateFormatter()
+        f.dateStyle = .medium
+        f.timeStyle = .short
+        f.locale = Locale(identifier: Loc.isEnglish ? "en_US" : "ru_RU")
+        return f.string(from: Date(timeIntervalSince1970: settings.p.lastUpdateCheck))
+    }
+
     var body: some View {
         VStack(spacing: 14) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
                 .frame(width: 96, height: 96)
             Text("OpenPad").font(.system(size: 26, weight: .bold))
-            Text("Версия \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")")
+            Text(L("Версия %@", Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"))
                 .foregroundStyle(.secondary)
-            Text("Бесплатная замена Launchpad для macOS.\nВсе функции открыты, без лицензий и ограничений.")
+            Text(L("Бесплатная замена Launchpad для macOS.\nВсе функции открыты, без лицензий и ограничений."))
                 .multilineTextAlignment(.center)
-            Text("Данные (раскладка, папки, настройки) хранятся только на этом Mac.\nПрограмма ничего не отправляет в интернет.")
+            Text(L("Данные (раскладка, папки, настройки) хранятся только на этом Mac.\nРаз в день OpenPad проверяет на GitHub, вышла ли новая версия (можно выключить)."))
                 .multilineTextAlignment(.center)
                 .font(.callout)
                 .foregroundStyle(.secondary)
+            GroupBox {
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle(L("Проверять обновления автоматически"), isOn: $settings.p.checkUpdates)
+                    HStack {
+                        Text(L("Последняя проверка: %@", lastCheckText))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button(L("Проверить сейчас")) { Updater.shared.check(manual: true) }
+                    }
+                }
+                .padding(4)
+            } label: {
+                Text(L("Обновления"))
+            }
+            .frame(width: 420)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
