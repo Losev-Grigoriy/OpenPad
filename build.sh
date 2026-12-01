@@ -19,8 +19,14 @@ if [ ! -f build/AppIcon.icns ]; then
 fi
 cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
-echo "→ Подпись (ad-hoc)…"
-codesign --force --deep --sign - "$APP"
+IDENTITY="OpenPad Local"
+if security find-identity -p codesigning | grep -q "\"$IDENTITY\""; then
+  echo "→ Подпись ($IDENTITY)…"
+  codesign --force --deep --sign "$IDENTITY" "$APP"
+else
+  echo "→ Подпись (ad-hoc)…"
+  codesign --force --deep --sign - "$APP"
+fi
 
 if [ "${1:-}" = "install" ]; then
   pkill -x OpenPad 2>/dev/null || true

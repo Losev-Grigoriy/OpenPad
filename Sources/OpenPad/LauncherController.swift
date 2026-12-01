@@ -26,6 +26,13 @@ final class LauncherController: NSObject {
     private var lastGestureEvent = Date.distantPast
 
     func setup() {
+        window = makeWindow()
+
+        installMonitors()
+        setupObservers()
+    }
+
+    private func makeWindow() -> LauncherWindow {
         let w = LauncherWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
                                styleMask: [.borderless], backing: .buffered, defer: false)
         w.isOpaque = false
@@ -39,10 +46,34 @@ final class LauncherController: NSObject {
         host.sizingOptions = []
         host.safeAreaRegions = []
         w.contentView = host
-        window = w
+        return w
+    }
 
-        installMonitors()
+    private func rebuildWindow(reason: String) {
+        Log.write("Пересоздаю окно: \(reason)")
+        let old = window!
+        let frame = old.frame
+        let level = old.level
+        window = makeWindow()
+        window.level = level
+        window.setFrame(frame, display: false)
+        old.orderOut(nil)
+        old.contentView = nil
+        old.close()
+    }
 
+    private func observeSystem() {
+        let ws = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                guard let self, !self.isVisible else { return }
+                self.rebuildWindow(reason: "пробуждение системы")
+            }
+        }
+    }
+
+    private func setupObservers() {
+        observeSystem()
         let nc = NotificationCenter.default
         nc.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self, self.isVisible, !self.interactive, self.window.attachedSheet == nil else { return }
@@ -56,7 +87,8 @@ final class LauncherController: NSObject {
             self.hide(restoreFocus: false, reason: "OpenPad потерял фокус")
         }
         nc.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            guard let self, self.isVisible else { return }
+            guard let self else { return }
+            guard self.isVisible else { self.rebuildWindow(reason: "изменились экраны"); return }
             self.layout(on: self.window.screen ?? self.targetScreen())
         }
 
@@ -131,8 +163,15 @@ final class LauncherController: NSObject {
         if isVisible { hide(reason: "повторный вызов") } else { show() }
     }
 
+    private func refreshIfStale() {
+        if Date().timeIntervalSince(lastHide) > 20 * 60 && lastHide != .distantPast {
+            rebuildWindow(reason: "долгий простой")
+        }
+    }
+
     func show() {
         guard !isVisible else { return }
+        refreshIfStale()
         layout(on: targetScreen())
         vm.prepareForShow(lastHide: lastHide)
         isVisible = true
@@ -172,7 +211,11 @@ final class LauncherController: NSObject {
             let onScreen = self.window.isVisible && self.window.occlusionState.contains(.visible)
             let ok = onScreen && self.vm.appear > 0.99 && NSApp.isActive && self.window.isKeyWindow
             if !ok {
-                Log.write("Окно не показалось как надо (на экране \(onScreen), видимость \(String(format: "%.2f", self.vm.appear)), активно \(NSApp.isActive), ключевое \(self.window.isKeyWindow)) — показываю принудительно")
+                Log.write("Окно не показалось как надо (на экране \(onScreen), на текущем столе \(self.window.isOnActiveSpace), видимость \(String(format: "%.2f", self.vm.appear)), активно \(NSApp.isActive), ключевое \(self.window.isKeyWindow)) — показываю принудительно")
+                if !onScreen {
+                    self.rebuildWindow(reason: "окно не видно на экране")
+                    self.layout(on: self.targetScreen())
+                }
                 self.presentWindow()
                 var t = Transaction()
                 t.disablesAnimations = true
@@ -225,6 +268,7 @@ final class LauncherController: NSObject {
         lastGestureEvent = Date()
         if opening {
             guard !isVisible else { return }
+            refreshIfStale()
             layout(on: targetScreen())
             vm.prepareForShow(lastHide: lastHide)
             isVisible = true
